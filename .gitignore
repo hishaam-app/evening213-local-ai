@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+*.tmp
+build/
+dist/
+*.spec
+*.lnk
+blender/out/
+blender/test/
+keys.json
+settings.json
+.DS_Store
+Thumbs.db
+evening213-local-windows.zip
+.env

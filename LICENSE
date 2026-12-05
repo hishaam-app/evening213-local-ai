@@ -1,0 +1,44 @@
+evening213 local AI License 1.0
+
+Copyright (c) 2026 evening213. All rights reserved, except as granted below.
+
+"The Software" means evening213 local AI: its source code, the built application, its
+documentation, images and videos, as published by evening213.
+
+1. Use. Anyone, including private persons, companies, schools, public bodies and other
+   organizations, may download, install, run and use the Software, free of charge and for any
+   purpose, including at work and inside a business.
+
+2. Sharing. You may give unmodified copies of the Software to others, free of charge, as long as
+   this license and all copyright notices stay included.
+
+3. Not allowed. Without written permission from evening213 you may not:
+   a. modify, adapt, translate or build derivative works of the Software, or distribute or
+      publish modified versions of it;
+   b. sell, rent, lease or sublicense the Software, charge money for it, or include it in a
+      product or bundle that is sold;
+   c. offer the Software, or substantially the Software, to others as a hosted or paid service;
+   d. remove or change copyright notices, this license, or the evening213 name and logo.
+
+   Changing the Software's settings, choosing models, and saving your own data, workspaces,
+   architectures and sessions are normal use and are allowed.
+
+4. Source code. The source code is published so that people can see how the Software works and
+   check it for safety. Reading it is allowed. Contributions are welcome only by agreement with
+   evening213.
+
+5. Your work. Everything you create with the Software (files, code, texts and other results)
+   belongs to you.
+
+6. Third parties. The Software works with services and programs of other companies (for example
+   Anthropic, OpenAI, Google, Ollama). Their own terms apply to their services.
+
+7. Ending. If you break this license, your rights under it end automatically.
+
+8. No warranty. The Software is provided "as is", without warranty of any kind, express or
+   implied, including warranties of merchantability, fitness for a particular purpose and
+   non-infringement. In no event shall evening213 be liable for any claim, damages or other
+   liability arising from or in connection with the Software or its use, to the extent the law
+   allows.
+
+For permissions beyond this license, contact evening213 through the project's GitHub page.

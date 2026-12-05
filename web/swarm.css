@@ -1,0 +1,228 @@
+/* evening213 local — Integrated OpenSwarm View
+ * Cohesive architectural minimal styling (black ink on cool off-white paper).
+ */
+
+.swarm-shell {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  background: var(--paper);
+}
+
+.swarm-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+  flex-wrap: wrap;
+}
+
+.swarm-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--hover);
+}
+.swarm-tabs button {
+  padding: 4px 12px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.swarm-tabs button.on {
+  background: var(--white);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+}
+
+.swarm-metrics {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-left: auto;
+  font: 12px var(--mono);
+  color: var(--muted);
+}
+.swarm-metrics b { color: var(--ink); font-weight: 600; }
+.swarm-metrics .bad { color: var(--bad); }
+
+.swarm-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 22px 24px;
+}
+
+.swarm-inner {
+  max-width: 1080px;
+  margin: 0 auto;
+}
+
+/* Shared Board */
+.sb-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 10px;
+}
+.sb-controls input,
+.sb-controls select {
+  padding: 6px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--line-2);
+  background: var(--white);
+  font-size: 13px;
+  outline: none;
+}
+.sb-controls input:focus,
+.sb-controls select:focus { border-color: var(--ink); }
+
+.sb-stream {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+}
+
+.sb-row {
+  display: grid;
+  grid-template-columns: 52px 130px 1fr auto;
+  gap: 10px;
+  align-items: baseline;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13.5px;
+}
+.sb-row.is-wd {
+  background: oklch(57% 0.19 27 / .045);
+  border-left: 2px solid var(--bad);
+  padding-left: 10px;
+}
+.sb-seq { font: 11.5px var(--mono); color: var(--muted); }
+.sb-who { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-chan { font: 11px var(--mono); color: var(--muted); }
+.sb-text { white-space: pre-wrap; word-break: break-word; color: var(--ink); }
+.sb-mention { font: 500 12.5px var(--mono); color: var(--ink); background: var(--hover); padding: 0 4px; border-radius: 4px; }
+.sb-time { font: 11px var(--mono); color: var(--faint); white-space: nowrap; }
+
+.sb-compose {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.sb-compose input {
+  flex: 1;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line-2);
+  background: var(--white);
+  outline: none;
+}
+.sb-compose input:focus { border-color: var(--ink); }
+
+/* Data tables (Leases, Members, Incidents) */
+.sw-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.sw-table th {
+  text-align: left;
+  font: 500 11px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--muted);
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line-2);
+}
+.sw-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.sw-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 500 11px var(--mono);
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--line-2);
+  color: var(--ink-2);
+  background: var(--white);
+  text-transform: uppercase;
+}
+.sw-tag.ok { border-color: oklch(60% 0.11 155 / .5); color: var(--ok); }
+.sw-tag.warn { border-color: oklch(68% 0.14 70 / .5); color: var(--wait); }
+.sw-tag.bad { border-color: oklch(57% 0.19 27 / .5); color: var(--bad); }
+
+.sw-detectors {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 0;
+  border-top: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+  margin-bottom: 18px;
+}
+.sw-det {
+  padding: 12px 14px;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: var(--white);
+}
+.sw-det.tripped { background: oklch(57% 0.19 27 / .04); }
+.sw-det-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.sw-det-desc { font-size: 12.5px; color: var(--muted); }
+.sw-det-meta { margin-top: 6px; font: 11px var(--mono); color: var(--faint); }
+
+.sw-cycle-alert {
+  padding: 10px 14px;
+  border: 1px solid var(--bad);
+  border-radius: 8px;
+  background: oklch(57% 0.19 27 / .06);
+  color: var(--bad);
+  margin-bottom: 14px;
+  font-size: 13px;
+}
+
+.sw-section-title {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  color: var(--muted);
+  margin: 18px 0 8px;
+}
+
+.sw-topo-wrap {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--white);
+  overflow: hidden;
+}
+.sw-topo-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  font: 11.5px var(--mono);
+  color: var(--muted);
+}
+#swarmTopoCanvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--paper);
+}

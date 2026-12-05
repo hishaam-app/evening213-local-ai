@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>evening213 local</title>
+<link rel="icon" href="assets/logo-512.png">
+<link rel="preconnect" href="https://api.fontshare.com">
+<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="arch.css">
+<link rel="stylesheet" href="swarm.css">
+</head>
+<body>
+<canvas id="snow" aria-hidden="true"></canvas>
+
+<!-- intro splash (first start) -->
+<div id="intro" hidden>
+  <div class="lockup">
+    <img src="assets/logo-512.png" alt="" class="logo">
+    <div class="lockup-name"><span>evening213 <em>local</em></span></div>
+  </div>
+  <button class="intro-skip" id="introSkip">Skip</button>
+</div>
+
+<div class="shell">
+  <!-- ============ sidebar ============ -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <img src="assets/logo-512.png" alt="" class="logo">
+      <div class="brand-text">evening213<span>local</span></div>
+    </div>
+    <button class="new-task" id="newTask" data-tour="new"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New task<kbd>Ctrl N</kbd></button>
+
+    <nav class="nav-group" aria-label="Views">
+      <button class="nav-btn active" id="navChat" data-view="chat">
+        <svg viewBox="0 0 24 24"><path d="M4 5h16v11H7l-3 3z"/></svg>Chat
+      </button>
+      <button class="nav-btn" id="navArch" data-view="arch" data-tour="arch">
+        <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="4" rx="1"/><rect x="3" y="17" width="6" height="4" rx="1"/><rect x="15" y="17" width="6" height="4" rx="1"/><path d="M12 7v4M6 17v-3h12v3"/></svg>
+        Architecture <span class="nav-pill" id="archCountPill">0</span>
+      </button>
+      <button class="nav-btn" id="navSwarm" data-view="swarm" data-tour="swarm">
+        <svg viewBox="0 0 24 24"><polygon points="12,3 20,7.5 20,16.5 12,21 4,16.5 4,7.5"/><circle cx="12" cy="12" r="2.2"/></svg>
+        Swarm <span class="nav-pill" id="swarmBadgePill">0</span>
+      </button>
+    </nav>
+
+    <div class="side-section" id="agentsSection" hidden>
+      <div class="side-title">Agents</div>
+      <div id="agentList"></div>
+    </div>
+
+    <div class="side-section grow" data-tour="recent">
+      <div class="side-title">Recent</div>
+      <div id="sessionList" class="session-list"></div>
+    </div>
+
+    <div class="side-foot">
+      <button class="side-update" id="updateNote" hidden><span class="dot"></span><span id="updateText"></span></button>
+      <button class="side-btn" id="openAccounts" data-tour="accounts">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>
+        Accounts <span class="acc-dots"><i id="dotClaude" title="Claude"></i><i id="dotGemini" title="Gemini"></i><i id="dotGpt" title="ChatGPT"></i></span>
+      </button>
+      <button class="side-btn" id="openSettings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
+      <button class="side-btn" id="replayTour"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/></svg>Show me around</button>
+    </div>
+  </aside>
+
+  <!-- ============ main ============ -->
+  <main class="main">
+    <header class="topbar">
+      <div class="title-wrap">
+        <h1 id="title">New task</h1>
+        <div id="agentTabs" class="agent-tabs"></div>
+      </div>
+      <div class="top-actions">
+        <span class="ws-chip" id="wsChip" title="Workspace folder"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span id="wsText"></span></span>
+        <div class="brakes" data-tour="brakes">
+          <button class="btn-stop" id="stop" disabled title="Stop the task (Esc)"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>Stop</button>
+          <button class="btn-kill" id="kill" title="Emergency: stop everything and kill the model (Ctrl+Shift+K)"><svg viewBox="0 0 24 24"><path d="M12 3v8M6.3 6.3a8 8 0 1 0 11.4 0"/></svg>KILL</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="view-pane" id="chatView">
+      <section class="scroller" id="scroller">
+        <div class="empty" id="empty">
+          <img src="assets/logo-512.png" alt="" class="logo">
+          <h2>What should we build today?</h2>
+          <p>Local agents that use your terminal and files, run custom model trees, and ask before they change anything. Need another model? Just ask: it installs, optimizes and wires it up for you.</p>
+        </div>
+        <div id="log"></div>
+      </section>
+
+      <div class="pending-toast" id="pendingToast" hidden></div>
+      <div class="fx-stage" id="fxStage" aria-hidden="true"></div>
+
+      <!-- composer -->
+      <footer class="composer-wrap" id="composerWrap">
+        <div class="waitlist" id="waitlist" hidden></div>
+        <div class="telemetry" id="telemetry">
+          <span class="tm-model"><i class="tm-dot" id="tmDot"></i><span id="tmModel">—</span><span class="tm-state" id="tmState"></span></span>
+          <span class="tm-sep"></span>
+          <span class="tm-rate"><b id="tmTps">0.0</b> tok/s</span>
+          <span class="tm-rate"><b id="tmTpm">0</b> tok/min</span>
+          <span class="tm-rate tm-total"><b id="tmTotal">0</b> tokens</span>
+          <span class="grow"></span>
+          <button class="tm-nudge" id="nudgeBtn" title="Nudge the agent you are viewing" disabled>Nudge</button>
+        </div>
+        <div class="composer" id="composer">
+          <div class="load-rail" id="loadRail" aria-hidden="true"></div>
+          <div class="load-strip" id="loadStrip" hidden>
+            <span class="orbital" id="loadOrbital" aria-hidden="true">
+              <svg viewBox="0 0 18 18"><circle class="orb-track" cx="9" cy="9" r="7"/><circle class="orb-arc" cx="9" cy="9" r="7"/><circle class="orb-core" cx="9" cy="9" r="2"/></svg>
+            </span>
+            <span class="load-dot" id="loadDot" hidden></span>
+            <span class="load-label" id="loadLabel"></span>
+            <span class="load-meta" id="loadMeta"></span>
+            <span class="load-timer" id="loadTimer"></span>
+            <button class="load-action" id="loadAction" hidden>Load model</button>
+          </div>
+          <div id="attachments" class="attachments"></div>
+          <textarea id="input" rows="1" placeholder="Ask anything, give a task, or drop pictures and videos…" data-tour="input"></textarea>
+          <div class="toolbar">
+            <button class="tb-btn icon" id="attachBtn" title="Attach pictures or videos" data-tour="attach"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+            <input type="file" id="fileInput" accept="image/*,video/*" multiple hidden>
+            <button class="tb-btn" id="modelBtn" data-tour="model">
+              <span class="prov-dot" id="modelDot"></span>
+              <span class="orbital sm" id="modelOrbital" hidden aria-hidden="true"><svg viewBox="0 0 18 18"><circle class="orb-track" cx="9" cy="9" r="7"/><circle class="orb-arc" cx="9" cy="9" r="7"/><circle class="orb-core" cx="9" cy="9" r="2"/></svg></span>
+              <span id="modelName">Model</span>
+              <svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="segmented" id="modeSeg" data-tour="mode">
+              <button data-mode="solo">Solo</button>
+              <button data-mode="orchestrate">Team</button>
+              <button data-mode="custom">Custom</button>
+            </div>
+            <button class="arch-chip" id="activeArchChip" hidden title="Edit active architecture"><span id="activeArchName">No architecture</span></button>
+            <button class="tb-btn toggle" id="thinkBtn" title="Thinking: smarter but slower"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9l-4.7 1.8L12 15.5l-1.8-4.7L5.5 9l4.7-1.3z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>Think</button>
+            <span class="grow"></span>
+            <button class="tb-btn perm" id="permBtn" data-tour="perm"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span id="permText">Ask first</span></button>
+            <button class="send" id="send" title="Send (Enter)"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+          </div>
+        </div>
+        <div class="suggestions" id="suggestions">
+          <button data-n="01">Make a small website about my favorite hobby</button>
+          <button data-n="02">Sort the files in my Downloads folder by type</button>
+          <button data-n="03">Write a Python script that renames my photos by date</button>
+          <button data-n="04">Install a fast coding model and optimize it for my PC</button>
+        </div>
+        <div class="hint"><kbd>Enter</kbd> send · <kbd>Shift</kbd>+<kbd>Enter</kbd> new line · <kbd>Esc</kbd> stop · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd> emergency kill</div>
+      </footer>
+    </div>
+
+    <!-- ============ full-page Architecture Canvas ============ -->
+    <div class="view-pane" id="archView" hidden>
+      <div class="arch-shell">
+        <div class="arch-bar">
+          <select id="archSelect" aria-label="Saved architectures"></select>
+          <input type="text" id="archName" class="arch-name-input" placeholder="Architecture name" />
+          <button class="btn-ghost" id="archNew">New</button>
+          <button class="btn-ghost" id="archDelete">Delete</button>
+          <span class="arch-bar-spacer"></span>
+          <button class="btn-ghost" id="archSave">Save</button>
+          <button class="btn-primary" id="archUse">Save &amp; use in Custom</button>
+        </div>
+        <div class="arch-validation" id="archValidation">
+          <i class="v-dot"></i>
+          <span id="archValText">Drag models from the left onto the canvas and connect them top-down.</span>
+          <span class="v-hint">Double-click label to rename · Drag bottom handle to connect · Backspace deletes</span>
+        </div>
+        <div class="arch-body">
+          <aside class="arch-palette" id="archPalette"></aside>
+          <div class="arch-canvas-wrap" id="archCanvasWrap">
+            <div class="arch-stage" id="archStage">
+              <svg class="arch-edges" id="archEdges"></svg>
+              <div class="arch-empty-hint" id="archEmpty">
+                <h3>Build an agent tree</h3>
+                <p>Drop a model from the left, or pick a preset. Claude, Gemini and ChatGPT can lead each other and any local model; local models can only lead local models.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ full-page Integrated Swarm View ============ -->
+    <div class="view-pane" id="swarmView" hidden>
+      <div class="swarm-shell">
+        <div class="swarm-head">
+          <div class="swarm-tabs" id="swarmTabs">
+            <button class="on" data-stab="board">Board</button>
+            <button data-stab="leases">Leases &amp; Health</button>
+            <button data-stab="watchdog">Watchdog</button>
+            <button data-stab="topology">Topology</button>
+          </div>
+          <div class="swarm-metrics" id="swarmMetrics"></div>
+          <button class="btn-ghost" id="swarmForceScan">Scan watchdog</button>
+        </div>
+        <div class="swarm-body" id="swarmBody"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- model picker popover -->
+<div class="popover" id="modelPop" hidden></div>
+<!-- permission popover -->
+<div class="popover" id="permPop" hidden>
+  <button data-perm="ask"><b>Ask first</b><span>Every command and file change waits for your OK</span></button>
+  <button data-perm="auto_read"><b>Auto-read</b><span>Reading files is automatic, changes still ask</span></button>
+  <button data-perm="auto_all" class="danger"><b>Full auto</b><span>No questions asked. Only for tasks you trust.</span></button>
+</div>
+
+<!-- accounts modal -->
+<div class="modal-back" id="accountsModal" hidden>
+  <div class="modal modal-accounts">
+    <button class="modal-x" data-close>×</button>
+    <div class="acc-top">
+      <div>
+        <h3>Accounts</h3>
+        <p class="muted">Use your Claude or ChatGPT subscription through local CLI sign-in, Gemini through Google Antigravity, or connect a developer API key.</p>
+      </div>
+      <button class="btn-ghost acc-refresh-all" id="refreshAccounts">Refresh</button>
+    </div>
+    <div class="acc-grid acc-grid-3">
+      <div class="acc-card" data-prov="anthropic">
+        <div class="acc-head"><span class="acc-badge claude">C</span><div><b>Claude</b><small>Anthropic</small></div><span class="acc-state"></span></div>
+        <div class="acc-mode-seg" role="tablist">
+          <button data-auth-mode="subscription">Subscription</button>
+          <button data-auth-mode="api_key">API key</button>
+        </div>
+        <div class="acc-panel acc-panel-sub">
+          <div class="acc-cli-meta"></div>
+          <div class="acc-sub-detail"></div>
+          <div class="acc-sub-actions">
+            <button class="btn-primary acc-install" hidden>Install CLI</button>
+            <button class="btn-primary acc-login" hidden>Sign in</button>
+            <button class="btn-ghost acc-refresh">Refresh</button>
+          </div>
+        </div>
+        <div class="acc-panel acc-panel-key" hidden>
+          <ol>
+            <li><a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">Create an API key</a> in the Claude Console</li>
+            <li>Paste it here</li>
+          </ol>
+          <div class="acc-row"><input type="password" placeholder="sk-ant-…" autocomplete="off"><button class="btn-primary acc-key-connect">Connect</button></div>
+          <button class="link-btn acc-remove">Disconnect key</button>
+        </div>
+        <div class="acc-msg"></div>
+      </div>
+
+      <div class="acc-card" data-prov="gemini">
+        <div class="acc-head"><span class="acc-badge gemini">G</span><div><b>Gemini</b><small>Google</small></div><span class="acc-state"></span></div>
+        <div class="acc-mode-seg" role="tablist">
+          <button data-auth-mode="subscription">Subscription</button>
+          <button data-auth-mode="api_key">API key</button>
+        </div>
+        <div class="acc-panel acc-panel-sub">
+          <div class="acc-cli-meta"></div>
+          <div class="acc-sub-detail"></div>
+          <div class="acc-sub-actions">
+            <button class="btn-primary acc-install" hidden>Install CLI</button>
+            <button class="btn-primary acc-login" hidden>Sign in</button>
+            <button class="btn-ghost acc-refresh">Refresh</button>
+          </div>
+        </div>
+        <div class="acc-panel acc-panel-key" hidden>
+          <ol>
+            <li><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Create an API key</a> in Google AI Studio</li>
+            <li>Paste it here</li>
+          </ol>
+          <div class="acc-row"><input type="password" placeholder="AIza…" autocomplete="off"><button class="btn-primary acc-key-connect">Connect</button></div>
+          <button class="link-btn acc-remove">Disconnect key</button>
+        </div>
+        <div class="acc-msg"></div>
+      </div>
+
+      <div class="acc-card" data-prov="e213" hidden>
+        <div class="acc-head"><span class="acc-badge e213">e</span><div><b>evening213 cloud</b><small>Your evening213 plan</small></div><span class="acc-state"></span></div>
+        <div class="acc-panel acc-panel-key">
+          <ol>
+            <li><a class="acc-signup" target="_blank" rel="noopener">Get your key</a> from your evening213 account</li>
+            <li>Paste it here. Its models can lead Claude, ChatGPT, Gemini and local agents.</li>
+          </ol>
+          <div class="acc-row"><input type="password" placeholder="Your evening213 key…" autocomplete="off"><button class="btn-primary acc-key-connect">Connect</button></div>
+          <button class="link-btn acc-remove">Disconnect key</button>
+        </div>
+        <div class="acc-msg"></div>
+      </div>
+
+      <div class="acc-card" data-prov="openai">
+        <div class="acc-head"><span class="acc-badge gpt">O</span><div><b>ChatGPT</b><small>OpenAI</small></div><span class="acc-state"></span></div>
+        <div class="acc-mode-seg" role="tablist">
+          <button data-auth-mode="subscription">Subscription</button>
+          <button data-auth-mode="api_key">API key</button>
+        </div>
+        <div class="acc-panel acc-panel-sub">
+          <div class="acc-cli-meta"></div>
+          <div class="acc-sub-detail"></div>
+          <div class="acc-sub-actions">
+            <button class="btn-primary acc-install" hidden>Install CLI</button>
+            <button class="btn-primary acc-login" hidden>Sign in</button>
+            <button class="btn-ghost acc-refresh">Refresh</button>
+          </div>
+        </div>
+        <div class="acc-panel acc-panel-key" hidden>
+          <ol>
+            <li><a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">Create an API key</a> on the OpenAI platform</li>
+            <li>Paste it here</li>
+          </ol>
+          <div class="acc-row"><input type="password" placeholder="sk-…" autocomplete="off"><button class="btn-primary acc-key-connect">Connect</button></div>
+          <button class="link-btn acc-remove">Disconnect key</button>
+        </div>
+        <div class="acc-msg"></div>
+      </div>
+    </div>
+    <details class="why"><summary>How do subscriptions work locally?</summary>
+      <p>Subscription mode runs the official Claude Code, Gemini, or Codex CLI on this PC behind an authenticated 127.0.0.1 bridge with built-in CLI tools disabled, so evening213 local keeps full control of approvals, Team mode, and Custom Architectures. You can switch any provider to a developer API key at any time; keys stay on this PC.</p>
+    </details>
+  </div>
+</div>
+
+<!-- settings modal -->
+<div class="modal-back" id="settingsModal" hidden>
+  <div class="modal">
+    <button class="modal-x" data-close>×</button>
+    <h3>Settings</h3>
+    <div class="form">
+      <label>Model for team agents<select id="sWorker"></select></label>
+      <label>Agents working at the same time<input type="number" id="sMaxWorkers" min="1" max="8"></label>
+      <label>Vision helper (lets local models see pictures)<select id="sVision"></select></label>
+      <label>Context size for local models (tokens)<input type="number" id="sCtx" min="2048" step="2048"></label>
+      <label class="wide">Workspace folder (where agents work)<input type="text" id="sWs"></label>
+      <label class="check"><input type="checkbox" id="sShareThinking"> Orchestrators read their agents' chain of thought</label>
+      <label class="check"><input type="checkbox" id="sAutoNudge"> Auto-nudge stuck agents</label>
+      <label class="check"><input type="checkbox" id="sAutoFix"> Auto-fix hung models (restart the step)</label>
+      <label class="check"><input type="checkbox" id="sAutoUpdate"> Update automatically <span class="muted" id="sVersion"></span></label>
+      <label class="check"><input type="checkbox" id="sSnow"> Falling snow</label>
+      <div class="wide row-btns"><button class="btn-ghost" id="replayIntro">Play intro again</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- guided tour -->
+<div id="tour" hidden>
+  <div class="tour-hole" id="tourHole"></div>
+  <div class="tour-card" id="tourCard">
+    <div class="tour-step" id="tourStep"></div>
+    <h4 id="tourTitle"></h4>
+    <p id="tourText"></p>
+    <div class="tour-foot">
+      <div class="tour-dots" id="tourDots"></div>
+      <button class="link-btn" id="tourSkip">Skip</button>
+      <button class="btn-ghost" id="tourBack">Back</button>
+      <button class="btn-primary" id="tourNext">Next</button>
+    </div>
+  </div>
+</div>
+
+<script>window.E213_TOKEN = "__TOKEN__";</script>
+<script src="arch.js"></script>
+<script src="swarm.js"></script>
+<script src="fx.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
