@@ -61,13 +61,16 @@ jobs:
         shell: pwsh
         run: Compress-Archive -Path "dist/evening213 local" -DestinationPath evening213-local-windows.zip
 
+      - name: Build setup (one file that installs the app)
+        run: python -m PyInstaller --noconfirm --onefile --windowed --name evening213-local-setup --icon web/assets/icon.ico --add-data "evening213-local-windows.zip;." installer/setup.py
+
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          $notes = git log -1 --pretty=format:"%s%n%n%b"
-          gh release create "v$env:VERSION" evening213-local-windows.zip `
+          $notes = ((git log -1 --pretty=format:"%s%n%n%b") -join "`n") + "`n`n**Install:** download ``evening213-local-setup.exe`` and run it. Windows SmartScreen warns because the app is not code-signed yet: click *More info*, then *Run anyway*. Using the zip instead? Extract all of it before starting the exe."
+          gh release create "v$env:VERSION" evening213-local-windows.zip dist/evening213-local-setup.exe `
             --title "evening213 local $env:VERSION" `
             --notes "$notes" `
             --target "$env:GITHUB_SHA"

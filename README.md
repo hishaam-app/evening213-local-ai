@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="#install-with-claude"><b>Install with Claude</b></a> ·
-  <a href="../../releases/latest">Download for Windows</a> ·
+  <a href="../../releases/latest/download/evening213-local-setup.exe">Download for Windows</a> ·
   <a href="docs/ANTIGRAVITY.md">Gemini via Antigravity</a>
 </p>
 
@@ -41,9 +41,12 @@ that fits your graphics card, creates a shortcut and starts the app.
 
 1. Download the latest release asset `evening213-local-windows.zip` from
    `https://api.github.com/repos/hishaam-app/evening213-local-ai/releases/latest`.
-2. Extract it to `%LOCALAPPDATA%\Programs\evening213 local AI` (the folder that contains
-   `evening213 local.exe` and `_internal`).
+2. Extract **all** of it to `%LOCALAPPDATA%\Programs\evening213 local AI` (the folder that
+   contains `evening213 local.exe` and `_internal`; the exe does not run without `_internal`).
 3. Create a Start menu shortcut `evening213 local AI` pointing to `evening213 local.exe`.
+   (Alternative to steps 1–3: download and run `evening213-local-setup.exe` from the same release.
+   Tell the user Windows SmartScreen may warn because the app is not code-signed:
+   *More info > Run anyway*.)
 4. Ask the user whether they want free local models. If yes and `ollama` is missing, install it
    (`winget install Ollama.Ollama`, or the installer from ollama.com). Check VRAM with
    `nvidia-smi` and suggest a tool-capable model that fits (for example `qwen3:8b` for 6–8 GB,
@@ -96,9 +99,20 @@ companies alike, so that anyone with a PC can have their own AI team, not only t
 
 1. Install [Ollama](https://ollama.com/download) for free local models (optional, but that's
    where the free power is).
-2. [Download the latest release](../../releases/latest), unzip it anywhere, and start
-   **evening213 local.exe**.
+2. [Download **evening213-local-setup.exe**](../../releases/latest/download/evening213-local-setup.exe)
+   and run it. It installs the app for your user (no admin rights), adds a Start menu and a
+   desktop shortcut, and starts it.
 3. A short intro and tour show you around. Then just type.
+
+> **Windows will warn you.** The app is not code-signed yet (a signing certificate costs money
+> every year), so Windows SmartScreen shows *"Windows protected your PC"*. Click
+> **More info**, then **Run anyway**. Your browser may also ask whether to keep the download:
+> choose **Keep**. The full source is public in this repository if you want to check what it does.
+
+Prefer the zip? Download `evening213-local-windows.zip` from the
+[latest release](../../releases/latest), **extract all of it** (right-click > *Extract All*) and
+start `evening213 local.exe` inside the extracted folder. Starting the exe directly from inside
+the zip, or without its `_internal` folder next to it, fails with *"Failed to load Python DLL"*.
 
 No local model yet? Ask the app: *"Install a good local model for my PC"*.
 
