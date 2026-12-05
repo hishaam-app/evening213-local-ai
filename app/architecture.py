@@ -74,7 +74,7 @@ def normalize_architecture(arch):
             nid = "n" + uuid.uuid4().hex[:6]
         seen_ids.add(nid)
         label = str(n.get("label") or nid).strip()[:40] or nid
-        model = str(n.get("model") or "").strip()
+        model = migrate_model_ref(str(n.get("model") or "").strip())
         try:
             x = int(round(float(n.get("x", 120))))
             y = int(round(float(n.get("y", 80))))
@@ -258,6 +258,18 @@ def validate_architecture(arch, available_models=None, accounts=None):
         "parent_map": parent_map,
         "nodes_by_id": nodes_by_id,
     }
+
+
+# Antigravity model names of earlier versions -> the real Antigravity models they stood for.
+LEGACY_MODEL_REFS = {
+    "gemini:antigravity-pro": "gemini:gemini-4-neon-high",
+    "gemini:antigravity-flash": "gemini:gemini-4-neon-medium",
+    "gemini:antigravity-flash-lite": "gemini:gemini-4-carbon-low",
+}
+
+
+def migrate_model_ref(ref):
+    return LEGACY_MODEL_REFS.get(ref, ref)
 
 
 class ArchitectureStore:

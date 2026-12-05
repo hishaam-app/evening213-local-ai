@@ -1042,6 +1042,7 @@ class SubscriptionBridge:
                     "provider": p,
                     "model": m["id"],
                     "caps": m.get("caps", ["tools"]),
+                    **({"label": m["label"]} if m.get("label") else {}),
                 })
         return {"object": "list", "data": data}
 

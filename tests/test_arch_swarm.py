@@ -782,8 +782,9 @@ class TestHangFixNudgeAndStop(_AppFixture, unittest.TestCase):
             ok, _, _ = self.app.send_checked("hello", [])
             self.assertTrue(ok)
             time.sleep(0.2)
+            mark = len(self.app.bus.events)
             self.app.stop()
-            released = lambda: any(e["type"] == "busy" and e["busy"] is False for e in list(self.app.bus.events))
+            released = lambda: any(e["type"] == "busy" and e["busy"] is False for e in list(self.app.bus.events)[mark:])
             deadline = time.time() + 3
             while not released() and time.time() < deadline:
                 time.sleep(0.05)
@@ -820,6 +821,79 @@ class TestHangFixNudgeAndStop(_AppFixture, unittest.TestCase):
         self.app._run_main("build", [])
         tool_msgs = [m for m in self.app.session.agents["main"].messages if m["role"] == "tool"]
         self.assertNotIn("Chain of thought", tool_msgs[0]["content"])
+
+
+class TestParallelChats(_AppFixture, unittest.TestCase):
+    def test_new_chat_while_another_keeps_running(self):
+        gate = threading.Event()
+
+        class Slow:
+            def models(self):
+                return [{"id": "mock", "caps": ["tools"]}]
+
+            def stream(self, model, system, messages, tools, opts, cancel, on_abort):
+                gate.wait(10)
+                yield "text", "first chat finished"
+                yield "done", {"tokens": 1, "tps": 1.0}
+
+        self.app.providers["anthropic"] = Slow()
+        ok, _, _ = self.app.send_checked("long task", [])
+        self.assertTrue(ok)
+        first = self.app.session.id
+        time.sleep(0.2)
+        self.app.new_session()                       # no stop: the first chat moves to the background
+        self.assertNotEqual(self.app.session.id, first)
+        self.assertFalse(self.app.busy)
+        self.assertIn(first, self.app.running_sessions())
+        mark = len(self.app.bus.events)
+        self.app.providers["anthropic"] = MockProvider(lambda *a: iter([("text", "second"), ("done", {"tokens": 1, "tps": 1})]))
+        ok2, reason, _ = self.app.send_checked("quick question", [])
+        self.assertTrue(ok2, reason)
+        self.app.thread.join(5)
+        gate.set()
+        deadline = time.time() + 5
+        while first in self.app.running_sessions() and time.time() < deadline:
+            time.sleep(0.05)
+        self.assertNotIn(first, self.app.running_sessions())
+        # the background chat never wrote into the chat on screen
+        live = list(self.app.bus.events)[mark:]
+        self.assertFalse(any("first chat" in str(e.get("text", "")) for e in live))
+        # and its answer is there when the user opens it again
+        self.app.open_session(first)
+        self.assertEqual(self.app.session.id, first)
+        replay = self.app.bus.events[self.app.bus.reset_index:]
+        self.assertTrue(any("first chat finished" in str(e.get("text", "")) for e in replay))
+
+    def test_question_waits_in_background_chat_and_can_be_answered(self):
+        class Asker:
+            def __init__(self):
+                self.n = 0
+
+            def models(self):
+                return [{"id": "mock", "caps": ["tools"]}]
+
+            def stream(self, model, system, messages, tools, opts, cancel, on_abort):
+                self.n += 1
+                if self.n == 1:
+                    yield "tool_call", {"id": "c1", "name": "ask_user", "args": {"question": "Which one?", "options": ["A", "B"]}}
+                    yield "done", {"tokens": 1, "tps": 1.0}
+                else:
+                    yield "text", "you picked it"
+                    yield "done", {"tokens": 1, "tps": 1.0}
+
+        self.app.providers["anthropic"] = Asker()
+        self.app.send_checked("ask me", [])
+        first = self.app.session.id
+        deadline = time.time() + 5
+        while not self.app.pending and time.time() < deadline:
+            time.sleep(0.05)
+        tid = next(iter(self.app.pending))
+        self.app.new_session()
+        self.assertTrue(self.app.approve(tid, "answer", "B"))   # answers reach the background chat
+        deadline = time.time() + 5
+        while first in self.app.running_sessions() and time.time() < deadline:
+            time.sleep(0.05)
+        self.assertNotIn(first, self.app.running_sessions())
 
 
 class TestGeminiBlock(unittest.TestCase):
@@ -1006,6 +1080,9 @@ class TestAntigravityBridge(unittest.TestCase):
                          "1b4e28ba-2fa1-11d2-883f-0016d3cca427")
         self.assertEqual(antigravity.tier_for("antigravity-pro"), "pro")
         self.assertEqual(antigravity.tier_for("antigravity-flash-lite"), "flash_lite")
+        self.assertEqual(antigravity.tier_for("gemini-4-carbon-high"), "gemini-4-carbon-high")
+        self.assertEqual(architecture.migrate_model_ref("gemini:antigravity-pro"), "gemini:gemini-4-neon-high")
+        self.assertTrue(all(m["id"].startswith("gemini-4-") for m in antigravity.MODELS))
         self.assertEqual(antigravity.tier_for("gemini-3.8-flash-high"), "gemini-3.8-flash-high")
         self.assertFalse(antigravity.env_ok({"ANTIGRAVITY_LS_ADDRESS": "x"}))
         self.assertTrue(antigravity.env_ok({"ANTIGRAVITY_LS_ADDRESS": "x", "ANTIGRAVITY_CSRF_TOKEN": "y"}))
@@ -1073,7 +1150,7 @@ class TestAntigravityBridge(unittest.TestCase):
                 on_status("Antigravity agent is working…"), "pong")[1]
             st = bridge.status("gemini")
             self.assertEqual(st["via"], "antigravity")
-            self.assertEqual(bridge.list_models("gemini", force=True)[0]["id"], "antigravity-pro")
+            self.assertEqual(bridge.list_models("gemini", force=True)[0]["id"], "gemini-4-neon-medium")
             out = list(bridge.stream_cli("gemini", "antigravity-pro", "sys", "ping"))
             self.assertIn(("text", "pong"), out)
             self.assertTrue(any(k == "thinking" for k, _ in out))

@@ -177,6 +177,7 @@ function handle(ev) {
   switch (ev.type) {
     case "reset":
       $("#log").innerHTML = ""; S.agents = {}; S.view = "main"; agent("main");
+      setPage("chat");
       $("#title").textContent = ev.session?.title || "New task"; S.current = ev.session?.id;
       window.E213Arch?.clearStatuses();
       renderAgents(); renderSessions(); updateEmpty(); break;
@@ -260,7 +261,11 @@ function handle(ev) {
       break;
     }
     case "tool_request": toolRequest(a, ev); break;
-    case "tool_running": { const t = toolCards[ev.tid]; if (t) { setToolStatus(t, "running…", "wait"); clearPending(a, ev.tid, t); } break; }
+    case "tool_running": {
+      const t = toolCards[ev.tid]; if (!t) break;
+      if (t.name === "ask_user") break; // the question stays open until the answer arrives (tool_result)
+      setToolStatus(t, "running…", "wait"); clearPending(a, ev.tid, t); break;
+    }
     case "tool_output": { const t = toolCards[ev.tid]; if (t) stick(() => { t.pre.textContent += ev.text; t.out.hidden = false; t.pre.scrollTop = t.pre.scrollHeight; }); break; }
     case "tool_result": {
       const t = toolCards[ev.tid]; if (!t) break;
@@ -799,7 +804,7 @@ async function loadModels() {
   // Claude / ChatGPT / Gemini can be team agents too, but only under a cloud lead (checked when the task starts)
   const cloudOpts = [["anthropic", "Claude"], ["openai", "ChatGPT"], ["gemini", "Gemini"], ["e213", "evening213 cloud"]]
     .filter(([p]) => S.models[p]?.connected && (S.models[p].models || []).length)
-    .map(([p, t]) => `<optgroup label="${t} · needs a cloud lead">${S.models[p].models.slice(0, 20).map(m => `<option value="${p}:${esc(m.id)}">${esc(m.id)}</option>`).join("")}</optgroup>`).join("");
+    .map(([p, t]) => `<optgroup label="${t} · needs a cloud lead">${S.models[p].models.slice(0, 20).map(m => `<option value="${p}:${esc(m.id)}">${esc(m.label || m.id)}</option>`).join("")}</optgroup>`).join("");
   $("#sWorker").innerHTML = (localOpts ? `<optgroup label="On this PC">${localOpts}</optgroup>` : `<option value="">No local models with tool support</option>`) + cloudOpts;
   const vis = local.filter(m => m.caps.includes("vision"));
   $("#sVision").innerHTML = `<option value="">${vis.length ? "Off" : "None installed (e.g. ollama pull qwen3-vl:8b)"}</option>` + vis.map(m => `<option value="ollama:${esc(m.id)}">${esc(m.id)}</option>`).join("");
@@ -847,7 +852,7 @@ $("#modelBtn").onclick = () => {
       const extra = prov === "ollama"
         ? `${(m.size / 1e9).toFixed(1)} GB${m.caps.includes("vision") ? " · sees images" : ""}${m.caps.includes("tools") ? "" : " · no tools"}`
         : (m.id === "claude-opus-5-5" || m.id === "gemini-2.5-pro" ? "recommended" : "");
-      const b = el("button", ref === S.settings.model ? "sel" : "", `<div class="m-row"><b>${esc(m.id)}</b>${badge}</div>${extra ? `<span>${esc(extra)}</span>` : ""}`);
+      const b = el("button", ref === S.settings.model ? "sel" : "", `<div class="m-row"><b>${esc(m.label || m.id)}</b>${badge}</div>${extra ? `<span>${esc(extra)}</span>` : ""}`);
       b.onclick = () => { closePops(); save({ model: ref }); }; pop.appendChild(b);
     }
   }
@@ -889,12 +894,21 @@ function renderSessions() {
   const list = $("#sessionList"); list.innerHTML = "";
   if (!S.sessions.length) { list.appendChild(el("div", "side-title", "No tasks yet")); return; }
   for (const s of S.sessions) {
-    const it = el("button", "s-item" + (s.id === S.current ? " active" : ""), `<span>${esc(s.title)}</span><b class="del" title="Delete">×</b>`);
-    it.onclick = e => { if (e.target.classList.contains("del")) { if (confirm(`Delete "${s.title}"?`)) api("/api/session/delete", { id: s.id }); } else api("/api/session/open", { id: s.id }); };
+    const run = s.waiting ? `<i class="s-run wait" title="Waiting for your answer"></i>` : s.running ? `<i class="s-run" title="Still running"></i>` : "";
+    const it = el("button", "s-item" + (s.id === S.current ? " active" : "") + (s.running ? " running" : ""), `${run}<span>${esc(s.title)}</span><b class="del" title="Delete">×</b>`);
+    it.onclick = e => {
+      if (e.target.classList.contains("del")) {
+        if (confirm(s.running ? `"${s.title}" is still running. Stop and delete it?` : `Delete "${s.title}"?`)) api("/api/session/delete", { id: s.id });
+        return;
+      }
+      setPage("chat");
+      if (s.id !== S.current) api("/api/session/open", { id: s.id });
+    };
     list.appendChild(it);
   }
 }
-$("#newTask").onclick = () => { if (!S.busy || confirm("Stop the running task and start a new one?")) api("/api/session/new", {}); };
+// A running task keeps going in the background (marked in Recent); the new chat opens right away.
+$("#newTask").onclick = () => { setPage("chat"); api("/api/session/new", {}); };
 
 // ---------------------------------------------------------------- attachments
 const toB64 = c => c.toDataURL("image/jpeg", .85).split(",")[1];

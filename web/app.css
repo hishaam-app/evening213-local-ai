@@ -68,6 +68,8 @@ kbd { font: 500 11px var(--mono); padding: 1px 5px; border-radius: 5px; border: 
 .s-item.active, .a-item.active { background: var(--white); color: var(--ink); box-shadow: var(--shadow-sm); font-weight: 550; }
 .s-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
 .s-item .del { opacity: 0; color: var(--faint); padding: 0 4px; font-size: 15px; }
+.s-run { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--ink); animation: breathe 1.2s ease-in-out infinite; }
+.s-run.wait { background: var(--wait); animation: none; }
 .s-item:hover .del { opacity: 1; }
 .s-item .del:hover { color: var(--bad); }
 .a-item small { color: var(--faint); margin-left: auto; font: 11px var(--mono); max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

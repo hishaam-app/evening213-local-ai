@@ -12,7 +12,7 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
-from architecture import ArchitectureStore, is_cloud_model, validate_architecture
+from architecture import ArchitectureStore, is_cloud_model, migrate_model_ref, validate_architecture
 from providers import (
     Cancelled,
     ChatGPT,
@@ -239,6 +239,12 @@ def write_json(path, data):
     os.replace(tmp, path)
 
 
+NOT_RECORDED = {"busy", "settings", "accounts", "sessions", "architectures", "swarm_update", "model_load",
+                "nudge_fx", "live", "models_changed", "update"}
+APP_WIDE_EVENTS = {"settings", "accounts", "sessions", "architectures", "model_load", "models_changed", "update"}
+_tls = threading.local()
+
+
 class Bus:
     """Append-only event log the browser follows over Server-Sent Events."""
 
@@ -252,7 +258,7 @@ class Bus:
             self.events.append(ev)
             if type_ == "reset":
                 self.reset_index = ev["id"]
-            elif self.recorder is not None and type_ not in ("busy", "settings", "accounts", "sessions", "architectures", "swarm_update", "model_load", "nudge_fx", "live", "models_changed", "update"):
+            elif self.recorder is not None and type_ not in NOT_RECORDED:
                 self.recorder.append({k: v for k, v in ev.items() if k != "id"})
             self.cond.notify_all()
 
@@ -261,6 +267,72 @@ class Bus:
             if len(self.events) <= idx:
                 self.cond.wait(timeout)
             return self.events[idx:]
+
+
+class CtxBus:
+    """The bus of one chat. While the chat is on screen it writes to the live bus; while it runs in the
+    background its events are only recorded into the session (and replayed when the user opens it)."""
+
+    def __init__(self, main):
+        self.main = main
+        self.lock = threading.RLock()
+        self.attached = False
+        self.events_ref = None
+
+    def emit(self, type_, **data):
+        with self.lock:
+            if self.attached or type_ in APP_WIDE_EVENTS:
+                return self.main.emit(type_, **data)
+            if self.events_ref is not None and type_ not in NOT_RECORDED:
+                self.events_ref.append({"type": type_, **data})
+
+    def attach(self, session):
+        with self.lock:
+            m = self.main
+            m.recorder = None
+            m.emit("reset", session={"id": session.id, "title": session.title})
+            i = 0
+            while i < len(session.events):
+                ev = session.events[i]
+                m.emit(ev["type"], **{k: v for k, v in ev.items() if k != "type"})
+                i += 1
+            m.recorder = session.events
+            self.events_ref = session.events
+            self.attached = True
+
+    def detach(self):
+        with self.lock:
+            self.attached = False
+
+    def __getattr__(self, name):
+        return getattr(self.main, name)
+
+
+class RunCtx:
+    """Everything that belongs to one chat's run, so several chats can run at the same time."""
+
+    def __init__(self, main_bus):
+        self.bus = CtxBus(main_bus)
+        self.session = None
+        self.swarm = None
+        self.cancel = threading.Event()
+        self.thread = None
+        self.run_gen = 0
+        self.pending = {}
+        self.aborts = {}
+        self.procs = set()
+        self.allow_session = set()
+        self._live = {}
+        self._thoughts = {}
+        self._active_arch = None
+        self.deleted = False
+
+    def running(self):
+        return self.thread is not None and self.thread.is_alive()
+
+
+CTX_FIELDS = ("bus", "session", "swarm", "cancel", "thread", "run_gen", "pending", "aborts", "procs",
+              "allow_session", "_live", "_thoughts", "_active_arch")
 
 
 class Agent:
@@ -319,8 +391,13 @@ class App:
             **DEFAULT_SETTINGS["auth_modes"],
             **(saved_settings.get("auth_modes") if isinstance(saved_settings.get("auth_modes"), dict) else {}),
         }
+        for k in ("model", "worker_model", "vision_model"):
+            if isinstance(self.settings.get(k), str):
+                self.settings[k] = migrate_model_ref(self.settings[k])
         self.keys = read_json(DATA_DIR / "keys.json", {})
-        self.bus = Bus()
+        self._main_bus = Bus()
+        self._fg = RunCtx(self._main_bus)   # the chat on screen
+        self._bg = {}                        # session id -> RunCtx of chats still running in the background
         self.ollama = Ollama()
         self.subscriptions = SubscriptionBridge(
             data_dir=DATA_DIR,
@@ -638,7 +715,7 @@ class App:
                 self.swarm.queue_nudge(agent.id, prompt, actor="user")
                 return False
             self._new_run()
-            self.thread = threading.Thread(target=self._run_followup, args=(agent, prompt), daemon=True)
+            self.thread = self._spawn(self._run_followup, agent, prompt)
             self.thread.start()
             return True
 
@@ -673,7 +750,7 @@ class App:
                 tools = tools + MODEL_TOOLS
             if self.swarm:
                 self.swarm.register_agent(agent.id, agent.name, agent.role, agent.model, agent.parent, agent.node_id, "working")
-                wd_thread = threading.Thread(target=self._watchdog_loop, args=(wd_stop,), daemon=True)
+                wd_thread = self._spawn(self._watchdog_loop, wd_stop)
                 wd_thread.start()
 
             self.bus.emit("user", agent=agent.id, text=prompt, images=[], from_agent="Swarm Board")
@@ -701,6 +778,7 @@ class App:
                     self.swarm.scan()
                 self.save_session()
                 self.bus.emit("busy", busy=False)
+                self._run_done()
 
     def _api_key(self, provider):
         if self.keys.get(provider):
@@ -853,31 +931,43 @@ class App:
             d = read_json(p, None)
             if d:
                 items.append({"id": d["id"], "title": d.get("title", "Task"), "updated": d.get("updated", 0)})
+        running = set(self.running_sessions())
+        waiting = {sid for sid, c in list(self._bg.items()) if c.pending}
+        for it in items:
+            it["running"] = it["id"] in running
+            it["waiting"] = it["id"] in waiting
         return items
 
     def save_session(self):
+        if self._ctx().deleted:
+            return
         s = self.session
         if s and any(a.messages for a in s.agents.values()):
             write_json(SESSIONS_DIR / f"{s.id}.json", s.to_dict())
-            self.bus.emit("sessions", sessions=self.list_sessions(), current=s.id)
+            self._emit_sessions()
 
-    def _activate(self, session):
-        self.session = session
-        self.allow_session = set()
-        self.swarm = SwarmRuntime(SWARM_DIR, session.id, bus=self.bus)
-        for a in session.agents.values():
-            self.swarm.register_agent(a.id, a.name, a.role, a.model, a.parent, a.node_id, a.status)
-        self.bus.recorder = None
-        self.bus.emit("reset", session={"id": session.id, "title": session.title})
-        for ev in session.events:
-            self.bus.emit(ev["type"], **{k: v for k, v in ev.items() if k != "type"})
-        self.bus.recorder = session.events
+    def _activate(self, session, ctx=None):
+        """Put a chat on screen. A chat that is still running moves to the background and keeps going."""
+        with self.lock:
+            ctx = ctx or RunCtx(self._main_bus)
+            old = self._fg
+            if old is not ctx:
+                old.bus.detach()
+                if old.session and old.running():
+                    self._bg[old.session.id] = old
+                self._fg = ctx
+            if ctx.session is not session or ctx.swarm is None:
+                ctx.session = session
+                ctx.swarm = SwarmRuntime(SWARM_DIR, session.id, bus=ctx.bus)
+                for a in session.agents.values():
+                    ctx.swarm.register_agent(a.id, a.name, a.role, a.model, a.parent, a.node_id, a.status)
+            ctx.bus.attach(session)
         self.bus.emit("agents", agents=[a.public() for a in session.agents.values()])
         self.bus.emit("swarm_update", kind="reset", summary=self.swarm.summary())
+        self.bus.emit("busy", busy=self.busy)
+        self._emit_sessions()
 
     def new_session(self):
-        if self.busy:
-            self.stop()
         if self.session:
             self.save_session()
         s = Session()
@@ -886,22 +976,33 @@ class App:
         self._activate(s)
 
     def open_session(self, sid):
-        if self.busy:
-            self.stop()
+        if self.session and self.session.id == sid:
+            return
+        bg = self._bg.pop(sid, None)
         self.save_session()
+        if bg is not None:
+            self._activate(bg.session, bg)
+            return
         d = read_json(SESSIONS_DIR / f"{sid}.json", None)
         if not d:
             raise ValueError("session not found")
         self._activate(Session.from_dict(d))
 
     def delete_session(self, sid):
+        bg = self._bg.pop(sid, None)
+        if bg is not None:
+            bg.deleted = True
+            self._cancel_ctx(bg)
         p = SESSIONS_DIR / f"{sid}.json"
         if p.exists():
             p.unlink()
         if self.session and self.session.id == sid:
+            self._fg.deleted = True
+            if self.busy:
+                self._cancel_ctx(self._fg)
             self.session.agents = {}
             self.new_session()
-        self.bus.emit("sessions", sessions=self.list_sessions(), current=self.session.id)
+        self._emit_sessions()
 
     # ------------------------------------------------------------------ run control
     @property
@@ -945,7 +1046,7 @@ class App:
             if not ok:
                 return False, reason, detail
             self._new_run()
-            self.thread = threading.Thread(target=self._run_main, args=(text, images), daemon=True)
+            self.thread = self._spawn(self._run_main, text, images)
             self.thread.start()
             return True, "", ""
 
@@ -982,6 +1083,7 @@ class App:
                 pass
         self.bus.emit("note", agent="main", text="A provider call did not stop in time; it was detached so you can keep working.")
         self.bus.emit("busy", busy=False)
+        self._run_done()
 
     def stop(self, hard=False):
         th, gen = self.thread, self.run_gen
@@ -989,19 +1091,12 @@ class App:
             for a in self.session.agents.values():
                 if a.status in ("working", "waiting"):
                     self._emit_fx("shoot", a, "Emergency kill")
-        self.cancel.set()
-        for p in list(self.pending.values()):
-            p["decision"] = {"d": "deny", "feedback": "stopped"}
-            p["event"].set()
-        for proc in list(self.procs):
-            if proc.poll() is None:
-                kill_tree(proc.pid)
-        self.subscriptions.kill_all()
-        for fn in list(self.aborts.values()):
-            try:
-                fn()
-            except Exception:
-                pass
+        self._cancel_ctx(self._fg)
+        if hard:
+            for c in list(self._bg.values()):
+                self._cancel_ctx(c)
+        if hard or not self._bg:
+            self.subscriptions.kill_all()
         if hard:
             self._cancel_preload()
             if IS_WIN:
@@ -1017,10 +1112,28 @@ class App:
                 )
         self.bus.emit("stopped", hard=hard)
         if th is not None and th.is_alive():
-            threading.Thread(target=self._force_release, args=(th, gen), daemon=True).start()
+            self._spawn(self._force_release, th, gen).start()
+
+    def _cancel_ctx(self, ctx):
+        ctx.cancel.set()
+        for p in list(ctx.pending.values()):
+            p["decision"] = {"d": "deny", "feedback": "stopped"}
+            p["event"].set()
+        for proc in list(ctx.procs):
+            if proc.poll() is None:
+                kill_tree(proc.pid)
+        for fn in list(ctx.aborts.values()):
+            try:
+                fn()
+            except Exception:
+                pass
 
     def approve(self, tid, decision, feedback=""):
-        p = self.pending.get(tid)
+        p = None
+        for c in [self._fg, *list(self._bg.values())]:
+            p = c.pending.get(tid)
+            if p:
+                break
         if not p:
             return False
         p["decision"] = {"d": decision, "feedback": feedback}
@@ -1029,20 +1142,54 @@ class App:
 
     def _abort_slot(self):
         key = object()
+        ctx = self._ctx()
 
         def register(fn):
             with self.lock:
                 if fn:
-                    self.aborts[key] = fn
+                    ctx.aborts[key] = fn
                 else:
-                    self.aborts.pop(key, None)
+                    ctx.aborts.pop(key, None)
         return register
+
+    # ------------------------------------------------------------------ chats running side by side
+    def _ctx(self):
+        c = getattr(_tls, "ctx", None)
+        return c if c is not None else self._fg
+
+    def _spawn(self, target, *args):
+        """A thread that keeps working for the chat that started it, even after the user switches chats."""
+        ctx = self._ctx()
+
+        def run():
+            _tls.ctx = ctx
+            target(*args)
+        return threading.Thread(target=run, daemon=True)
+
+    def running_sessions(self):
+        ids = [sid for sid, c in list(self._bg.items()) if c.running()]
+        if self._fg.session and self._fg.running():
+            ids.append(self._fg.session.id)
+        return ids
+
+    def _run_done(self):
+        """Called by a run's own thread when it ends; a background chat leaves the running list."""
+        ctx = self._ctx()
+        if ctx is not self._fg and ctx.session:
+            self._bg.pop(ctx.session.id, None)
+            self._emit_sessions()
+
+    def _emit_sessions(self):
+        cur = self._fg.session.id if self._fg.session else None
+        self._main_bus.emit("sessions", sessions=self.list_sessions(), current=cur)
 
     def _set_status(self, agent, status, **extra):
         agent.status = status
         if self.swarm:
             self.swarm.set_status(agent.id, status)
         self.bus.emit("agent_status", agent=agent.id, status=status, node_id=agent.node_id, **extra)
+        if self._ctx() is not self._fg and status in ("waiting", "working"):
+            self._emit_sessions()  # Recent chats shows when a background chat waits for the user
 
     # ------------------------------------------------------------------ prompts
     def workspace(self):
@@ -1279,7 +1426,7 @@ class App:
             if self.swarm:
                 self.swarm.register_agent(main.id, main.name, main.role, main.model, "", main.node_id, "working")
                 self.swarm.post("user", text, agent_name="User", meta={"kind": "brief"})
-                wd_thread = threading.Thread(target=self._watchdog_loop, args=(wd_stop,), daemon=True)
+                wd_thread = self._spawn(self._watchdog_loop, wd_stop)
                 wd_thread.start()
 
             self.bus.emit("user", agent="main", text=text, images=images)
@@ -1310,6 +1457,7 @@ class App:
                     self.swarm.scan()
                 self.save_session()
                 self.bus.emit("busy", busy=False)
+                self._run_done()
 
     def _attach_images(self, agent, msg, images, text):
         prov, model = split_model(agent.model)
@@ -1623,7 +1771,7 @@ class App:
                 if self.swarm and lease:
                     self.swarm.close_lease(lease["id"], "failed", str(e))
 
-        threads = [threading.Thread(target=run, args=job, daemon=True) for job in jobs]
+        threads = [self._spawn(run, *job) for job in jobs]
         for th in threads:
             th.start()
         for th in threads:
@@ -1674,7 +1822,7 @@ def tool_run_command(app, agent, args, tid):
             chunks.append(line)
             app.bus.emit("tool_output", agent=agent.id, tid=tid, text=line)
 
-    t = threading.Thread(target=reader, daemon=True)
+    t = app._spawn(reader)
     t.start()
     start, note = time.time(), ""
     try:
@@ -1855,3 +2003,12 @@ TOOL_FUNCS = {
     "board_post": tool_board_post,
     "board_read": tool_board_read,
 }
+
+
+def _ctx_property(name):
+    return property(lambda self: getattr(self._ctx(), name),
+                    lambda self, value: setattr(self._ctx(), name, value))
+
+
+for _name in CTX_FIELDS:
+    setattr(App, _name, _ctx_property(_name))

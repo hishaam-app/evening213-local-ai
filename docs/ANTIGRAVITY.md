@@ -11,8 +11,9 @@ inside your agent teams.
 
 A few seconds later Accounts shows *Connected · Antigravity bridge running*. That's it.
 
-From then on you never have to think about it. Pick an *antigravity-pro / flash / flash-lite*
-model under Gemini, or drop it onto the Architecture Canvas. Antigravity starts the bridge by
+From then on you never have to think about it. Pick one of Antigravity's own models under Gemini
+(*Gemini 4 Neon*, *Gemini 4 Carbon* or *Gemini 4 Hydrogen*, each with its thinking level, for example
+`gemini-4-neon-high`), or drop it onto the Architecture Canvas. Antigravity starts the bridge by
 itself every time it runs, and when a task needs Gemini while Antigravity is closed, evening213
 opens it.
 
@@ -68,4 +69,4 @@ are even without this repository.
 | *Starting the evening213 bridge…* for more than a minute | Restart Antigravity once, or turn on the sidecar *evening213 bridge* in Antigravity's settings. |
 | *Antigravity refused the task* | Open Antigravity and check you are signed in and have quota left. |
 | An evening213 conversation says it could not write the report | Click Connect again: it refreshes the sidecar's folder permission. |
-| Gemini answers are slow | Each turn is a full Antigravity agent run. Use *antigravity-flash* for quick steps. |
+| Gemini answers are slow | Each turn is a full Antigravity agent run. Use a lower thinking level (for example *gemini-4-neon-medium* or *gemini-4-carbon-low*) for quick steps. |

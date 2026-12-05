@@ -891,7 +891,10 @@ class SubscriptionClient:
         for it in data.get("data") or []:
             mid = it.get("model") or str(it.get("id") or "").split(":", 1)[-1]
             if mid:
-                out.append({"id": mid, "caps": it.get("caps") or ["tools", "thinking"]})
+                m = {"id": mid, "caps": it.get("caps") or ["tools", "thinking"]}
+                if it.get("label"):
+                    m["label"] = it["label"]
+                out.append(m)
         return out
 
     def stream(self, model, system, messages, tools, opts, cancel, on_abort):

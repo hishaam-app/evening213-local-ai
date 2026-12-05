@@ -213,7 +213,7 @@
         for (const m of g.models.slice(0, 24)) {
           const ref = `${prov}:${m.id}`;
           html += `<div class="pal-item" draggable="true" data-ref="${esc(ref)}" title="Drag onto canvas or click to add">
-            <span class="pal-model">${esc(m.id)}</span>
+            <span class="pal-model">${esc(m.label || m.id)}</span>
             <span class="pal-tag">${tag}</span>
           </div>`;
         }

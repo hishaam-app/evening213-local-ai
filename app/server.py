@@ -9,6 +9,7 @@ Only listens on 127.0.0.1, and every API call needs a per-start token, so other 
 import json
 import mimetypes
 import os
+import socket
 import secrets
 import sys
 import threading
@@ -242,21 +243,33 @@ class Handler(BaseHTTPRequestHandler):
         self._send(404, {"error": "not found"})
 
 
+class _Server(ThreadingHTTPServer):
+    """On Windows SO_REUSEADDR lets a second process bind a port that is already in use, so two copies of
+    the app would share 7213 and answer each other's requests. Bind exclusively instead."""
+    allow_reuse_address = os.name != "nt"
+
+    def server_bind(self):
+        if os.name == "nt" and hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
 def start_background_server(preferred_port=PORT):
     """Start the local HTTP server on preferred_port (or an ephemeral port if busy)."""
     try:
-        srv = ThreadingHTTPServer(("127.0.0.1", preferred_port), Handler)
+        srv = _Server(("127.0.0.1", preferred_port), Handler)
     except OSError:
-        srv = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        srv = _Server(("127.0.0.1", 0), Handler)
     srv.daemon_threads = True
     actual_port = srv.server_address[1]
     th = threading.Thread(target=srv.serve_forever, daemon=True)
     th.start()
     url = f"http://127.0.0.1:{actual_port}"
-    try:
-        APP.subscriptions.antigravity.publish(url)
-    except OSError:
-        pass
+    if "--smoke-test" not in sys.argv:  # a test start must not take the Antigravity bridge away from the real app
+        try:
+            APP.subscriptions.antigravity.publish(url)
+        except OSError:
+            pass
     APP.start_updater()
     return srv, url
 

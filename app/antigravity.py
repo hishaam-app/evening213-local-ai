@@ -34,11 +34,19 @@ ALLOWED_SUBCOMMANDS = {"new-conversation"}
 RELAY_FRESH_S = 25.0
 CONNECT_TIMEOUT_S = 300
 DOWNLOAD_URL = "https://antigravity.google/download"
+# The models Antigravity's own picker offers (agentapi new-conversation --model=<id>); the suffix is the
+# thinking level. Unknown ids silently fall back to Antigravity's default, so only verified ids are listed.
 MODELS = [
-    {"id": "antigravity-pro", "caps": ["tools", "thinking"]},
-    {"id": "antigravity-flash", "caps": ["tools", "thinking"]},
-    {"id": "antigravity-flash-lite", "caps": ["tools"]},
+    {"id": "gemini-4-neon-medium", "label": "Gemini 4 Neon (Medium)", "caps": ["tools", "thinking"]},
+    {"id": "gemini-4-neon-high", "label": "Gemini 4 Neon (High)", "caps": ["tools", "thinking"]},
+    {"id": "gemini-4-neon-xhigh", "label": "Gemini 4 Neon (XHigh)", "caps": ["tools", "thinking"]},
+    {"id": "gemini-4-carbon-low", "label": "Gemini 4 Carbon (Low)", "caps": ["tools", "thinking"]},
+    {"id": "gemini-4-carbon-high", "label": "Gemini 4 Carbon (High)", "caps": ["tools", "thinking"]},
+    {"id": "gemini-4-hydrogen-high", "label": "Gemini 4 Hydrogen (High)", "caps": ["tools", "thinking"]},
+    {"id": "gemini-4-hydrogen-xhigh", "label": "Gemini 4 Hydrogen (XHigh)", "caps": ["tools", "thinking"]},
 ]
+# Names used by earlier versions; still accepted so saved chats and architectures keep working.
+LEGACY_MODELS = {"antigravity-pro": "pro", "antigravity-flash": "flash", "antigravity-flash-lite": "flash_lite"}
 SIDECAR_ID = "evening213-bridge"
 SIDECARS_DIR = Path.home() / ".gemini" / "config" / "sidecars"
 _ID_KEYS = ("conversation_id", "conversationId", "cascade_id", "cascadeId", "id")
@@ -111,15 +119,16 @@ def env_ok(env=None):
 
 def tier_for(model):
     """Map a model id from the picker to agentapi's --model value."""
-    m = str(model or "").lower().replace("antigravity-", "")
+    m = str(model or "").strip().lower()
     if not m or m in ("auto", "default"):
         return "pro"
-    if "lite" in m:
-        return "flash_lite"
-    if m in ("pro", "flash", "flash_lite"):
-        return m
-    if m.startswith("gemini-"):
-        return m  # a concrete model id; agentapi falls back to flash if unknown
+    if m in LEGACY_MODELS:
+        return LEGACY_MODELS[m]
+    m = m.replace("antigravity-", "")
+    if m in ("pro", "flash", "flash_lite", "flash-lite"):
+        return m.replace("-", "_")
+    if m.startswith(("gemini-", "claude-", "gpt-")):
+        return m  # a concrete Antigravity model id
     return "flash" if "flash" in m else "pro"
 
 

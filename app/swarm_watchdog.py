@@ -269,8 +269,10 @@ def run_detectors(agents, leases, messages, config, now):
                 continue
             if last_post.get(target, 0) > m.get("seq", 0):
                 continue
-            if t.get("status") == "working" and t.get("last_heartbeat", 0) > m.get("ts", 0):
-                continue
+            if max(t.get("last_heartbeat", 0), t.get("last_activity", 0)) > m.get("ts", 0):
+                continue  # it has worked since the mention: that is its answer
+            if t.get("status") == "waiting":
+                continue  # waiting for the user; nudging it only adds noise
             findings.append({
                 "detector": "mention_orphan",
                 "fingerprint": f"unanswered_mention:{target}:{m['seq']}",
